@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Split reads words as the shell does, and refuses what only a shell can
@@ -46,4 +48,13 @@ func TestSplit(t *testing.T) {
 			t.Errorf("Split(Words(%q)) = %q, %v", words, got, err)
 		}
 	}
+}
+
+// A backslash before a line break inside double quotes is a continuation:
+// the shell drops both, and the word goes on.
+func TestSplitBackslashNewlineInDoubleQuotes(t *testing.T) {
+	t.Parallel()
+	got, err := Split("echo \"ab\\\ncd\"")
+	require.NoError(t, err)
+	require.Equal(t, []string{"echo", "abcd"}, got)
 }

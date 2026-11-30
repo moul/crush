@@ -9,8 +9,8 @@ import (
 // Split reads a command line as a POSIX shell reads one simple command's
 // words: blanks between words, single quotes taking everything in them as
 // it is, double quotes taking everything but a backslash before " \ $ or
-// `, and a backslash outside quotes taking the character after it. It is
-// for a command that is run with no shell: anything only a shell could
+// ` (and one before a line break, which both go), and a backslash outside
+// quotes taking the character after it. It is for a command that is run with no shell: anything only a shell could
 // carry out is refused, unquoted: a pipe, a list or a redirection (| & ;
 // < >), a group or a subshell (parentheses), an expansion ($ or `), and a
 // line break. A quote that is not closed is refused too.
@@ -38,6 +38,9 @@ func Split(line string) ([]string, error) {
 			i++
 			for ; i < len(line) && line[i] != '"'; i++ {
 				switch d := line[i]; {
+				case d == '\\' && i+1 < len(line) && line[i+1] == '\n':
+					// A continuation: the shell drops both.
+					i++
 				case d == '\\' && i+1 < len(line) && strings.IndexByte("\"\\$`", line[i+1]) >= 0:
 					i++
 					w.WriteByte(line[i])
