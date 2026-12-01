@@ -106,8 +106,10 @@ func pathLike(v string) bool {
 }
 
 // prefixes begin the keys and tokens services hand out.
-var prefixes = []string{"sk-", "sk_live_", "sk_test_", "rk_live_", "pk_live_", "xoxb-", "xoxp-", "xoxa-", "xoxs-",
-	"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "npm_", "hf_", "AIza", "AKIA", "ASIA"}
+var prefixes = []string{
+	"sk-", "sk_live_", "sk_test_", "rk_live_", "pk_live_", "xoxb-", "xoxp-", "xoxa-", "xoxs-",
+	"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "npm_", "hf_", "AIza", "AKIA", "ASIA",
+}
 
 // secretShaped reports whether a value looks like a key or token a
 // service handed out (one of prefixes, then at least 12 more characters
@@ -143,7 +145,18 @@ func indexURL(name string) bool {
 // it (postgres://app:hunter2@db/app), among words it may be one of.
 func urlWithPassword(value string) bool {
 	for _, w := range strings.Fields(value) {
-		if u, err := url.Parse(w); err == nil && u.User != nil && u.Host != "" {
+		u, err := url.Parse(w)
+		if err != nil {
+			// A password holding /, # or ? ends the address early for
+			// net/url, which then reads a host with a bad port: look at
+			// what stands between the scheme and the last @.
+			_, rest, ok := strings.Cut(w, "://")
+			if i := strings.LastIndex(rest, "@"); ok && i > 0 && strings.Contains(rest[:i], ":") {
+				return true
+			}
+			continue
+		}
+		if u.User != nil && u.Host != "" {
 			if _, set := u.User.Password(); set {
 				return true
 			}

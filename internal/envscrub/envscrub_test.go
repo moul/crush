@@ -27,8 +27,10 @@ func TestEnv(t *testing.T) {
 		"SORT_KEY=name", "TASK=sk-learn", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1", "EMPTY_TOKEN=",
 	}
 	got := Env(in)
-	gone := []string{"ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "NPM_TOKEN", "DB_PASSWORD", "OPENAI_KEY",
-		"DATABASE_URL", "REDIS_URL", "CLAUDE_CONFIG_DIR", "GNOSH_CONFIG_DIR", "MY_THING", "SESSION", "DEPLOY"}
+	gone := []string{
+		"ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "NPM_TOKEN", "DB_PASSWORD", "OPENAI_KEY",
+		"DATABASE_URL", "REDIS_URL", "CLAUDE_CONFIG_DIR", "GNOSH_CONFIG_DIR", "MY_THING", "SESSION", "DEPLOY",
+	}
 	for _, name := range gone {
 		if slices.ContainsFunc(got, func(kv string) bool { return strings.HasPrefix(kv, name+"=") }) {
 			t.Errorf("%s was left in", name)
@@ -67,5 +69,21 @@ func TestBaseline(t *testing.T) {
 	}
 	if !Switch([]string{AllowlistVar + "=on"}, AllowlistVar) || Switch([]string{AllowlistVar + "=0"}, AllowlistVar) {
 		t.Errorf("the allowlist switch is not read as gnosh's switches are")
+	}
+}
+
+// A password with a character a URL gives its own meaning (/, # or ?) is
+// still a password, though net/url cannot read the address.
+func TestEnvURLPasswordWithDelimiter(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{
+		"postgres://app:pa/ss@db.example/app",
+		"postgres://app:pa#ss@db.example/app",
+		"postgres://app:pa?ss@db.example/app",
+	} {
+		got := Env([]string{"DATABASE_URL=" + v, "PATH=/usr/bin"})
+		if !slices.Equal(got, []string{"PATH=/usr/bin"}) {
+			t.Errorf("Env kept %q: %q", v, got)
+		}
 	}
 }
