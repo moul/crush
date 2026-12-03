@@ -127,7 +127,13 @@ func cutKey(line string) (key, val string, ok bool) {
 	if key == "" || strings.HasPrefix(key, "- ") || key == "-" {
 		return "", "", false
 	}
-	return key, strings.TrimSpace(line[at+1:]), true
+	val = strings.TrimSpace(line[at+1:])
+	// The colon is followed by white space, so a "#" that opens the value
+	// opens a comment, and the field's own line holds no value.
+	if strings.HasPrefix(val, "#") {
+		val = ""
+	}
+	return key, val, true
 }
 
 // pathsValue reads the value of the "paths" field: val is what follows the
