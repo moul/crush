@@ -25,6 +25,28 @@ func (s gitSetting) name() string {
 	return s.section + "." + s.key
 }
 
+// continues reports whether a line of a git config file goes on to the
+// next, as git reads it: it ends in a backslash that is not itself escaped
+// and does not stand in a comment. A comment ends at the line's end
+// whatever it holds, so "# C:\" does not take in the line after it.
+func continues(line string) bool {
+	quoted := false
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case c == '\\':
+			if i == len(line)-1 {
+				return true
+			}
+			i++
+		case c == '"':
+			quoted = !quoted
+		case !quoted && (c == '#' || c == ';'):
+			return false
+		}
+	}
+	return false
+}
+
 // parseGitConfig reads the text of a git config file. It understands
 // sections, subsections, comments, quoted values and lines joined by a
 // backslash. ok is false when a line fits none of those, and then the
@@ -36,7 +58,7 @@ func parseGitConfig(text string) (settings []gitSetting, ok bool) {
 	for i := 0; i < len(lines); i++ {
 		num := i + 1
 		line := strings.TrimRight(lines[i], "\r")
-		for strings.HasSuffix(line, "\\") && i+1 < len(lines) {
+		for continues(line) && i+1 < len(lines) {
 			i++
 			line = line[:len(line)-1] + strings.TrimRight(lines[i], "\r")
 		}
