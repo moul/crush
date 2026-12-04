@@ -152,8 +152,9 @@ func gitTruth(v string) bool {
 // runsProgram reports whether a git setting names a program that git
 // would run, some of them when a repository is merely looked at: a
 // file-system monitor, content filters, diff and merge drivers, a
-// signature checker, a custom ssh or proxy command, a credential helper,
-// custom upload and receive programs, a pager, an editor, another hooks
+// signature checker or signing key command, a custom ssh or proxy command,
+// a credential helper, custom upload and receive programs, a submodule's
+// update command, a diff or merge tool, a pager, an editor, another hooks
 // folder, or a shell alias. A setting that pulls in another settings file
 // counts too, since what that file names cannot be told from here.
 func runsProgram(s gitSetting) bool {
@@ -171,11 +172,15 @@ func runsProgram(s gitSetting) bool {
 	case "merge":
 		return in("driver")
 	case "gpg":
-		return in("program")
+		return in("program", "defaultkeycommand")
 	case "credential":
 		return in("helper")
 	case "remote":
 		return in("uploadpack", "receivepack", "vcs")
+	case "submodule":
+		return s.key == "update" && strings.HasPrefix(s.value, "!")
+	case "difftool", "mergetool":
+		return in("cmd", "path")
 	case "pager":
 		return !gitTruth(s.value)
 	case "alias":
