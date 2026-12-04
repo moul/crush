@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // at is a time in UTC, to the minute.
@@ -242,11 +244,32 @@ func TestNextAroundClockChanges(t *testing.T) {
 	}
 }
 
+// A time the clocks skip runs right after the jump even when the hour
+// before the jump is in the schedule too.
+func TestNextSkippedHourAfterAScheduledHour(t *testing.T) {
+	t.Parallel()
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no time zone database here")
+	}
+	// 2026-03-08: 02:00 to 03:00 does not come in New York.
+	for _, expr := range []string{"0 1,2 * * *", "30 1,2 * * *", "*/20 1-2 * * *"} {
+		s, err := Parse(expr)
+		require.NoError(t, err)
+		from := time.Date(2026, 3, 8, 1, 45, 0, 0, ny)
+		next, err := s.Next(from)
+		require.NoError(t, err)
+		require.Equal(t, time.Date(2026, 3, 8, 3, 0, 0, 0, ny), next, "%q from %v", expr, from)
+	}
+}
+
 // zones are time zones whose clocks do odd things: skipped and repeated
 // midnights, half hours, quarter-hour offsets.
-var zones = []string{"UTC", "America/New_York", "America/Havana", "America/Santiago", "Atlantic/Azores",
+var zones = []string{
+	"UTC", "America/New_York", "America/Havana", "America/Santiago", "Atlantic/Azores",
 	"Australia/Lord_Howe", "Asia/Kathmandu", "Pacific/Chatham", "Asia/Beirut", "Africa/Cairo", "Europe/London",
-	"Pacific/Apia", "America/Asuncion", "Asia/Tehran"}
+	"Pacific/Apia", "America/Asuncion", "Asia/Tehran",
+}
 
 // In any of those zones Next returns, a whole minute after the time asked
 // about, and well within the time a match takes to come round.

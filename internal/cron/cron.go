@@ -165,20 +165,18 @@ func (s *Schedule) Next(t time.Time) (time.Time, error) {
 		}
 		if s.hour&(1<<uint(c.Hour())) == 0 {
 			next := nextHour(c, loc)
-			// The clocks went forward past an hour the schedule wanted: it
-			// runs at the first minute after the jump.
-			if y, m, d := next.Date(); y == c.Year() && m == c.Month() && d == c.Day() {
-				for h := c.Hour() + 1; h < next.Hour(); h++ {
-					if s.hour&(1<<uint(h)) != 0 {
-						return next, nil
-					}
-				}
+			if s.skippedHour(c, next) {
+				return next, nil
 			}
 			c = next
 			continue
 		}
 		if s.minute&(1<<uint(c.Minute())) == 0 {
-			c = c.Add(time.Minute)
+			next := c.Add(time.Minute)
+			if s.skippedHour(c, next) {
+				return next, nil
+			}
+			c = next
 			continue
 		}
 		if !s.hourStar && !wallAfter(c, t) {
@@ -190,6 +188,21 @@ func (s *Schedule) Next(t time.Time) (time.Time, error) {
 		return c, nil
 	}
 	return time.Time{}, ErrNever
+}
+
+// skippedHour reports whether the clocks went forward between c and next,
+// later the same day, past an hour the schedule wants: that hour then runs
+// at next, the first minute after the jump.
+func (s *Schedule) skippedHour(c, next time.Time) bool {
+	if y, m, d := next.Date(); y != c.Year() || m != c.Month() || d != c.Day() {
+		return false
+	}
+	for h := c.Hour() + 1; h < next.Hour(); h++ {
+		if s.hour&(1<<uint(h)) != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // nextDay is the first minute of the day after c's, in loc. Where the
