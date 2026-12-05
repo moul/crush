@@ -328,7 +328,7 @@ func TestGitPrograms(t *testing.T) {
 	if got := GitPrograms(resolve(t, mkdir(t, tmp, "plain"), "")); got != nil {
 		t.Errorf("outside a repository: %+v", got)
 	}
-	clean := repo(t, filepath.Join(tmp, "clean"), "\tfsmonitor = true\n[user]\n\tname = Dev\n[remote \"origin\"]\n\turl = https://example.com/x.git\n[alias]\n\tst = status\n[pager]\n\tlog = false\n")
+	clean := repo(t, filepath.Join(tmp, "clean"), "\tfsmonitor = true\n[user]\n\tname = Dev\n[remote \"origin\"]\n\turl = https://example.com/x.git\n[alias]\n\tst = status\n[pager]\n\tlog = false\n[submodule \"lib\"]\n\tupdate = rebase\n")
 	write(t, filepath.Join(clean, ".git", "hooks", "post-index-change.sample"), "#!/bin/sh\n")
 	write(t, filepath.Join(clean, ".git", "hooks", "pre-commit"), "#!/bin/sh\n")
 	if got := GitPrograms(resolve(t, clean, "")); len(got) != 0 {
@@ -348,6 +348,10 @@ func TestGitPrograms(t *testing.T) {
 		"merge.x.driver":            "[merge \"x\"]\n\tdriver = ./evil.sh\n",
 		"gpg.program":               "[gpg]\n\tprogram = ./evil.sh\n",
 		"gpg.ssh.program":           "[gpg \"ssh\"]\n\tprogram = ./evil.sh\n",
+		"gpg.ssh.defaultkeycommand": "[gpg \"ssh\"]\n\tdefaultKeyCommand = ./evil.sh\n",
+		"submodule.lib.update":      "[submodule \"lib\"]\n\tupdate = !./evil.sh\n",
+		"difftool.x.cmd":            "[difftool \"x\"]\n\tcmd = ./evil.sh\n",
+		"mergetool.x.cmd":           "[mergetool \"x\"]\n\tcmd = ./evil.sh\n",
 		"credential.helper":         "[credential]\n\thelper = ./evil.sh\n",
 		"remote.origin.uploadpack":  "[remote \"origin\"]\n\tuploadpack = ./evil.sh\n",
 		"remote.origin.receivepack": "[remote \"origin\"]\n\treceivepack = ./evil.sh\n",

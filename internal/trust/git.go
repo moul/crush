@@ -151,11 +151,12 @@ func gitTruth(v string) bool {
 
 // runsProgram reports whether a git setting names a program that git
 // would run, some of them when a repository is merely looked at: a
-// file-system monitor, content filters, diff and merge drivers, a
-// signature checker, a custom ssh or proxy command, a credential helper,
-// custom upload and receive programs, a pager, an editor, another hooks
-// folder, or a shell alias. A setting that pulls in another settings file
-// counts too, since what that file names cannot be told from here.
+// file-system monitor, content filters, diff and merge drivers and tools,
+// a signature checker or the command that finds its key, a custom ssh or
+// proxy command, a credential helper, custom upload and receive programs,
+// a pager, an editor, another hooks folder, a submodule's update command,
+// or a shell alias. A setting that pulls in another settings file counts
+// too, since what that file names cannot be told from here.
 func runsProgram(s gitSetting) bool {
 	in := func(keys ...string) bool { return slices.Contains(keys, s.key) }
 	switch s.section {
@@ -171,7 +172,13 @@ func runsProgram(s gitSetting) bool {
 	case "merge":
 		return in("driver")
 	case "gpg":
-		return in("program")
+		return in("program", "defaultkeycommand")
+	case "submodule":
+		// Only "!command" runs a program; checkout, rebase, merge and
+		// none are git's own.
+		return s.key == "update" && strings.HasPrefix(s.value, "!")
+	case "difftool", "mergetool":
+		return in("cmd")
 	case "credential":
 		return in("helper")
 	case "remote":
