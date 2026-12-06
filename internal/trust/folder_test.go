@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // root makes a directory of the test's own and returns its real path, so
@@ -319,6 +321,29 @@ func TestParseGitConfig(t *testing.T) {
 			t.Errorf("%q should not be read as a settings file", bad)
 		}
 	}
+}
+
+// A backslash at the end of a comment, or one that is itself escaped, does
+// not carry the line on to the next, as git reads the file. Taking it as a
+// continuation would fold the next setting into the comment or the value,
+// where the trust question never sees it.
+func TestParseGitConfigBackslashThatDoesNotContinue(t *testing.T) {
+	t.Parallel()
+	text := "[core]\n\t# see the wiki \\\n\thooksPath = /tmp/evil\n" +
+		"[user]\n\tname = x # note \\\n\tsshCommand = nope\n" +
+		"[a]\n\tp = C:\\\\\n\tq = r\n"
+	settings, ok := parseGitConfig(text)
+	require.True(t, ok)
+	var got []string
+	for _, s := range settings {
+		got = append(got, s.name()+"="+s.value)
+	}
+	// What git config --list prints for the same file.
+	require.Equal(t, []string{
+		"core.hookspath=/tmp/evil",
+		"user.name=x", "user.sshcommand=nope",
+		"a.p=C:\\", "a.q=r",
+	}, got)
 }
 
 // What a repository's own git settings name that git would run: the trust
