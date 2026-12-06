@@ -16,8 +16,10 @@ var localSuffixes = []string{".localhost", ".local", ".lan", ".internal", ".home
 var overlayNet = netip.MustParsePrefix("100.64.0.0/10")
 
 // IsLocal reports whether a host is on the user's own machine or network:
-// localhost, a loopback, private or link-local address, an address in
-// 100.64.0.0/10, a host name of one label, or a name under .localhost,
+// localhost, a loopback, private or link-local address, the unspecified
+// address (0.0.0.0 or ::, which a connection takes to this machine, and
+// which a server listening on every address prints as its own), an address
+// in 100.64.0.0/10, a host name of one label, or a name under .localhost,
 // .local, .lan, .internal or .home.arpa. A model server there is given as
 // long as it takes to start answering.
 func IsLocal(host string) bool {
@@ -30,7 +32,7 @@ func IsLocal(host string) bool {
 	}
 	if addr, err := netip.ParseAddr(host); err == nil {
 		addr = addr.Unmap()
-		return addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || overlayNet.Contains(addr)
+		return addr.IsLoopback() || addr.IsUnspecified() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || overlayNet.Contains(addr)
 	}
 	if host == "localhost" || !strings.Contains(host, ".") {
 		return true
