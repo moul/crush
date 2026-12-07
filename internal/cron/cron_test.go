@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // at is a time in UTC, to the minute.
@@ -244,9 +246,11 @@ func TestNextAroundClockChanges(t *testing.T) {
 
 // zones are time zones whose clocks do odd things: skipped and repeated
 // midnights, half hours, quarter-hour offsets.
-var zones = []string{"UTC", "America/New_York", "America/Havana", "America/Santiago", "Atlantic/Azores",
+var zones = []string{
+	"UTC", "America/New_York", "America/Havana", "America/Santiago", "Atlantic/Azores",
 	"Australia/Lord_Howe", "Asia/Kathmandu", "Pacific/Chatham", "Asia/Beirut", "Africa/Cairo", "Europe/London",
-	"Pacific/Apia", "America/Asuncion", "Asia/Tehran"}
+	"Pacific/Apia", "America/Asuncion", "Asia/Tehran",
+}
 
 // In any of those zones Next returns, a whole minute after the time asked
 // about, and well within the time a match takes to come round.
@@ -282,4 +286,36 @@ func FuzzScheduleInZones(f *testing.F) {
 			t.Errorf("%q in %s after %v: %v", expr, loc, from, next)
 		}
 	})
+}
+
+// A fixed time the clocks skip runs right after the jump also when Next
+// reaches the jump minute by minute, from a run earlier that day, or
+// starts right at it.
+func TestNextSkippedHourReachedByTheMinute(t *testing.T) {
+	t.Parallel()
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no time zone database here")
+	}
+	s, err := Parse("30 1,2 * * *")
+	require.NoError(t, err)
+	jump := time.Date(2027, 3, 14, 3, 0, 0, 0, ny)
+	for _, from := range []time.Time{
+		time.Date(2027, 3, 14, 1, 30, 0, 0, ny),
+		time.Date(2027, 3, 14, 1, 59, 0, 0, ny),
+	} {
+		next, err := s.Next(from)
+		require.NoError(t, err)
+		require.Equal(t, jump.String(), next.String(), "after %v", from)
+	}
+	// The run after the jump is the next day's, not the jump again.
+	next, err := s.Next(jump)
+	require.NoError(t, err)
+	require.Equal(t, time.Date(2027, 3, 15, 1, 30, 0, 0, ny).String(), next.String())
+	// A schedule that runs every hour keeps to the clock: no run at 3:00.
+	h, err := Parse("30 * * * *")
+	require.NoError(t, err)
+	next, err = h.Next(time.Date(2027, 3, 14, 1, 30, 0, 0, ny))
+	require.NoError(t, err)
+	require.Equal(t, time.Date(2027, 3, 14, 3, 30, 0, 0, ny).String(), next.String())
 }

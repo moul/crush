@@ -157,7 +157,11 @@ const horizon = 5 * 366 * 24 * time.Hour
 func (s *Schedule) Next(t time.Time) (time.Time, error) {
 	loc := t.Location()
 	end := t.Add(horizon)
-	c := t.Truncate(time.Minute).Add(time.Minute)
+	prev := t.Truncate(time.Minute)
+	c := prev.Add(time.Minute)
+	if s.matchesDay(c) && s.jumpedOver(prev, c) {
+		return c, nil
+	}
 	for c.Before(end) {
 		if !s.matchesDay(c) {
 			c = nextDay(c, loc)
@@ -167,18 +171,18 @@ func (s *Schedule) Next(t time.Time) (time.Time, error) {
 			next := nextHour(c, loc)
 			// The clocks went forward past an hour the schedule wanted: it
 			// runs at the first minute after the jump.
-			if y, m, d := next.Date(); y == c.Year() && m == c.Month() && d == c.Day() {
-				for h := c.Hour() + 1; h < next.Hour(); h++ {
-					if s.hour&(1<<uint(h)) != 0 {
-						return next, nil
-					}
-				}
+			if s.jumpedOver(c, next) {
+				return next, nil
 			}
 			c = next
 			continue
 		}
 		if s.minute&(1<<uint(c.Minute())) == 0 {
-			c = c.Add(time.Minute)
+			next := c.Add(time.Minute)
+			if s.jumpedOver(c, next) {
+				return next, nil
+			}
+			c = next
 			continue
 		}
 		if !s.hourStar && !wallAfter(c, t) {
@@ -191,6 +195,26 @@ func (s *Schedule) Next(t time.Time) (time.Time, error) {
 	}
 	return time.Time{}, ErrNever
 }
+
+// jumpedOver reports whether the clocks went forward, from prev to c on one
+// day, past an hour the schedule wants: then it runs at c, the first minute
+// after the jump. A schedule that wants every hour runs by the clock, and
+// is never moved.
+func (s *Schedule) jumpedOver(prev, c time.Time) bool {
+	y, m, d := prev.Date()
+	if cy, cm, cd := c.Date(); cy != y || cm != m || cd != d || s.hour == allHours {
+		return false
+	}
+	for h := prev.Hour() + 1; h < c.Hour(); h++ {
+		if s.hour&(1<<uint(h)) != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// allHours is the hour field of a schedule that wants every hour.
+const allHours = 1<<24 - 1
 
 // nextDay is the first minute of the day after c's, in loc. Where the
 // clocks skip that midnight, it is the first minute after the jump: time.Date
