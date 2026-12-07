@@ -167,3 +167,24 @@ func TestBlockAtAndFollow(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	require.Equal(t, []int64{2, 3}, seen, "every block after from, once, in order")
 }
+
+func TestValuesOfCallsThatReturnNothing(t *testing.T) {
+	t.Parallel()
+	// The chain ends every call's part with a blank line, whether the
+	// call returned something or not (vm/keeper.go: res += "\n\n").
+	for _, c := range []struct {
+		data string
+		want []string
+	}{
+		{"", nil},
+		{"(5 int)\n\n", []string{"5"}},
+		{"\n\n(5 int)\n\n", []string{"", "5"}},
+		{"(5 int)\n\n\n\n", []string{"5", ""}},
+		{"(5 int)\n\n\n\n\n\n", []string{"5", "", ""}},
+		{"(5 int)\n\n\n\n(\"x\" string)\n\n", []string{"5", "", "x"}},
+		{"\n\n", []string{""}},
+		{"(1 int)\n(2 int)\n\n", []string{"1"}},
+	} {
+		require.Equal(t, c.want, valuesOf([]byte(c.data)), "data %q", c.data)
+	}
+}
