@@ -344,6 +344,15 @@ a.txt  +1 -1
   1 + a<U+200B>b <U+202E>gnp.exe<U+202C> c<U+200D>d e<U+200C>f <U+FEFF>g <U+2028>h i<U+0085>j`),
 		},
 		{
+			"the Mongolian variation selectors are written out like the others",
+			core.Display{Path: "a.txt", Before: "x\n", After: "i\u180bd j\u180ck k\u180dl m\u180fn o\ufe01p\n"},
+			RenderOptions{Width: 0},
+			rows(`
+a.txt  +1 -1
+1   - x
+  1 + i<U+180B>d j<U+180C>k k<U+180D>l m<U+180F>n o<U+FE01>p`),
+		},
+		{
 			"joiners and selectors that do real work are left alone",
 			core.Display{Path: "a.txt", Before: "x\n", After: family + " " + keycap + " " + conjunct + " " + plane + " " + scotland + " \u00e9\n"},
 			RenderOptions{Width: 0},

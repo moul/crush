@@ -188,8 +188,10 @@ func hiddenAfter(c, first rune) bool {
 	case c == 0xFE0E || c == 0xFE0F:
 		// A selector after a digit, "#" or "*" makes a keycap.
 		return !(first >= '0' && first <= '9' || first == '#' || first == '*')
-	case c >= 0xFE00 && c <= 0xFE0D, c >= 0xE0100 && c <= 0xE01EF:
-		return true // the other variation selectors
+	case unicode.Is(unicode.Variation_Selector, c):
+		// The other variation selectors, the Mongolian ones among them,
+		// which are not format characters.
+		return true
 	case c == 0x034F:
 		return true // the combining grapheme joiner, which shows nothing
 	}
