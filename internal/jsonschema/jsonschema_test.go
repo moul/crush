@@ -128,3 +128,22 @@ func TestCompileErrors(t *testing.T) {
 		t.Errorf("the schema false allowed a value")
 	}
 }
+
+// contains asks that at least one item of a list match its schema: a list
+// with no such item, and the empty list, do not conform.
+func TestContains(t *testing.T) {
+	s := mustCompile(t, `{"type": "array", "contains": {"const": "done"}}`)
+	for value, want := range map[string]string{
+		`["open", "done"]`: "",
+		`["open"]`:         "none of its items matches the schema contains",
+		`[]`:               "none of its items matches the schema contains",
+	} {
+		err := check(t, s, value)
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("%s: %v", value, err)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("%s: got %v, want %q", value, err, want)
+		}
+	}
+}
