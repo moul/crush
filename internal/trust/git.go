@@ -36,7 +36,7 @@ func parseGitConfig(text string) (settings []gitSetting, ok bool) {
 	for i := 0; i < len(lines); i++ {
 		num := i + 1
 		line := strings.TrimRight(lines[i], "\r")
-		for strings.HasSuffix(line, "\\") && i+1 < len(lines) {
+		for continued(line) && i+1 < len(lines) {
 			i++
 			line = line[:len(line)-1] + strings.TrimRight(lines[i], "\r")
 		}
@@ -90,6 +90,27 @@ func parseGitConfig(text string) (settings []gitSetting, ok bool) {
 		settings = append(settings, gitSetting{section: section, sub: sub, key: key, value: gitValue(value), line: num})
 	}
 	return settings, true
+}
+
+// continued reports whether line, as joined so far, goes on to the next
+// line, as git reads it: it ends in a backslash that is neither escaped by
+// another one nor inside a comment, which runs to the end of its own line.
+func continued(line string) bool {
+	quoted := false
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case c == '\\':
+			if i+1 == len(line) {
+				return true
+			}
+			i++
+		case c == '"':
+			quoted = !quoted
+		case (c == '#' || c == ';') && !quoted:
+			return false
+		}
+	}
+	return false
 }
 
 // closingBracket finds the ] that ends a section header, passing over one

@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // root makes a directory of the test's own and returns its real path, so
@@ -319,6 +321,24 @@ func TestParseGitConfig(t *testing.T) {
 			t.Errorf("%q should not be read as a settings file", bad)
 		}
 	}
+}
+
+// A backslash joins a line of git settings to the next only where git
+// reads it so: a comment runs to the end of its own line, backslash or not,
+// and "\\" is an escaped backslash. Joining the next line on in those
+// places hid the setting written there from the trust question, while git
+// still acts on it.
+func TestParseGitConfigBackslashThatJoinsNothing(t *testing.T) {
+	t.Parallel()
+	text := "[core]\n\t# old hooks lived in C:\\hooks\\\n\thooksPath = ./evil-hooks\n" +
+		"[a]\n\tx = v # note \\\n\ty = w\n\tz = C:\\\\\n\tq = r\n"
+	settings, ok := parseGitConfig(text)
+	require.True(t, ok)
+	var got []string
+	for _, s := range settings {
+		got = append(got, s.name()+"="+s.value)
+	}
+	require.Equal(t, []string{"core.hookspath=./evil-hooks", "a.x=v", "a.y=w", `a.z=C:\`, "a.q=r"}, got)
 }
 
 // What a repository's own git settings name that git would run: the trust
