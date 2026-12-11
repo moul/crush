@@ -6,7 +6,7 @@
 // and const; minimum, maximum, exclusiveMinimum, exclusiveMaximum and
 // multipleOf; minLength, maxLength and pattern (Go's regular expressions);
 // items (a schema, or a list as draft-07 writes a tuple), prefixItems,
-// minItems, maxItems and uniqueItems; properties, required,
+// minItems, maxItems, uniqueItems and contains; properties, required,
 // additionalProperties, patternProperties, propertyNames, minProperties
 // and maxProperties; allOf, anyOf, oneOf and not; and $ref to a place in
 // the same schema ("#", "#/$defs/name", "#/definitions/name"). format is
@@ -360,6 +360,15 @@ func (s *Schema) validateArray(m map[string]any, list []any, path string, errs *
 					fail("items %d and %d are the same, and the schema wants every item different", i, j)
 				}
 			}
+		}
+	}
+	if sub, ok := m["contains"]; ok {
+		found := false
+		for _, x := range list {
+			found = found || matching(s, []any{sub}, x, depth) == 1
+		}
+		if !found {
+			fail("no item matches the schema contains gives")
 		}
 	}
 	prefix, _ := m["prefixItems"].([]any)
