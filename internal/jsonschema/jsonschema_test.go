@@ -128,3 +128,22 @@ func TestCompileErrors(t *testing.T) {
 		t.Errorf("the schema false allowed a value")
 	}
 }
+
+// contains is compiled as a schema, so it is checked: a list passes only
+// when one of its items matches it.
+func TestContains(t *testing.T) {
+	s := mustCompile(t, `{"type": "array", "contains": {"const": "done"}}`)
+	for value, want := range map[string]string{
+		`["todo", "done"]`: "",
+		`["todo"]`:         "none of its items matches the schema contains",
+		`[]`:               "none of its items matches the schema contains",
+	} {
+		err := check(t, s, value)
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("%s: %v", value, err)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("%s: got %v, want %q", value, err, want)
+		}
+	}
+}
