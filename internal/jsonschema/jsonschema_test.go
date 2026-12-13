@@ -3,6 +3,8 @@ package jsonschema
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func mustCompile(t *testing.T, text string) *Schema {
@@ -127,4 +129,18 @@ func TestCompileErrors(t *testing.T) {
 	if err := check(t, mustCompile(t, `false`), `1`); err == nil {
 		t.Errorf("the schema false allowed a value")
 	}
+}
+
+// A list under contains must hold at least one item the subschema
+// accepts: Compile takes the keyword, so Validate must hold an answer to it.
+func TestContains(t *testing.T) {
+	t.Parallel()
+	s := mustCompile(t, `{"type": "array", "contains": {"const": "done"}}`)
+	require.NoError(t, check(t, s, `["open", "done"]`))
+	err := check(t, s, `["open", "late"]`)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "none of its items matches the schema contains gives")
+	require.Error(t, check(t, s, `[]`))
+	// A value that is not a list is not held to contains.
+	require.NoError(t, check(t, mustCompile(t, `{"contains": {"const": 1}}`), `"x"`))
 }
