@@ -6,7 +6,7 @@
 // and const; minimum, maximum, exclusiveMinimum, exclusiveMaximum and
 // multipleOf; minLength, maxLength and pattern (Go's regular expressions);
 // items (a schema, or a list as draft-07 writes a tuple), prefixItems,
-// minItems, maxItems and uniqueItems; properties, required,
+// contains, minItems, maxItems and uniqueItems; properties, required,
 // additionalProperties, patternProperties, propertyNames, minProperties
 // and maxProperties; allOf, anyOf, oneOf and not; and $ref to a place in
 // the same schema ("#", "#/$defs/name", "#/definitions/name"). format is
@@ -343,6 +343,15 @@ func matching(s *Schema, subs []any, v any, depth int) int {
 	return n
 }
 
+// matchingItems counts the items of list that match the schema sub.
+func matchingItems(s *Schema, sub any, list []any, depth int) int {
+	n := 0
+	for _, x := range list {
+		n += matching(s, []any{sub}, x, depth)
+	}
+	return n
+}
+
 func (s *Schema) validateArray(m map[string]any, list []any, path string, errs *[]string, depth int) {
 	fail := func(format string, args ...any) {
 		*errs = append(*errs, path+": "+fmt.Sprintf(format, args...))
@@ -361,6 +370,9 @@ func (s *Schema) validateArray(m map[string]any, list []any, path string, errs *
 				}
 			}
 		}
+	}
+	if sub, ok := m["contains"]; ok && matchingItems(s, sub, list, depth) == 0 {
+		fail("none of its items matches the schema contains")
 	}
 	prefix, _ := m["prefixItems"].([]any)
 	if tuple, ok := m["items"].([]any); ok {
