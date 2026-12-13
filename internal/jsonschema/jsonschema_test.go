@@ -3,6 +3,8 @@ package jsonschema
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func mustCompile(t *testing.T, text string) *Schema {
@@ -127,4 +129,25 @@ func TestCompileErrors(t *testing.T) {
 	if err := check(t, mustCompile(t, `false`), `1`); err == nil {
 		t.Errorf("the schema false allowed a value")
 	}
+}
+
+// contains is compiled as a schema, so it must be checked: a list passes
+// only when one of its items matches it.
+func TestContains(t *testing.T) {
+	t.Parallel()
+	s := mustCompile(t, `{"type": "array", "contains": {"const": "done"}}`)
+	for value, want := range map[string]string{
+		`["todo", "done"]`: "",
+		`["done"]`:         "",
+		`[]`:               "none of its items matches the schema contains",
+		`["todo", "wip"]`:  "none of its items matches the schema contains",
+	} {
+		err := check(t, s, value)
+		if want == "" {
+			require.NoError(t, err, value)
+			continue
+		}
+		require.ErrorContains(t, err, want, value)
+	}
+	require.NoError(t, check(t, mustCompile(t, `{"contains": {"const": "done"}}`), `{"a": 1}`), "contains is for lists only")
 }
