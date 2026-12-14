@@ -3,6 +3,8 @@ package jsonschema
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func mustCompile(t *testing.T, text string) *Schema {
@@ -127,4 +129,29 @@ func TestCompileErrors(t *testing.T) {
 	if err := check(t, mustCompile(t, `false`), `1`); err == nil {
 		t.Errorf("the schema false allowed a value")
 	}
+}
+
+// contains is compiled as a keyword gnosh knows, so a list with no item
+// that matches it must be refused, and one with such an item allowed.
+func TestContains(t *testing.T) {
+	t.Parallel()
+	s := mustCompile(t, `{"type": "array", "contains": {"const": "done"}}`)
+	for _, c := range []struct {
+		value string
+		ok    bool
+	}{
+		{`["todo", "done"]`, true},
+		{`["done"]`, true},
+		{`["todo"]`, false},
+		{`[]`, false},
+	} {
+		err := check(t, s, c.value)
+		if c.ok {
+			require.NoError(t, err, c.value)
+			continue
+		}
+		require.ErrorContains(t, err, "contains", c.value)
+	}
+	// A value that is not a list is not held to contains.
+	require.NoError(t, check(t, mustCompile(t, `{"contains": {"const": 1}}`), `"text"`))
 }
