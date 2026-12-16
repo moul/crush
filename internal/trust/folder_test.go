@@ -348,6 +348,7 @@ func TestGitPrograms(t *testing.T) {
 		"merge.x.driver":            "[merge \"x\"]\n\tdriver = ./evil.sh\n",
 		"gpg.program":               "[gpg]\n\tprogram = ./evil.sh\n",
 		"gpg.ssh.program":           "[gpg \"ssh\"]\n\tprogram = ./evil.sh\n",
+		"gpg.ssh.defaultkeycommand": "[gpg \"ssh\"]\n\tdefaultKeyCommand = ./evil.sh\n",
 		"credential.helper":         "[credential]\n\thelper = ./evil.sh\n",
 		"remote.origin.uploadpack":  "[remote \"origin\"]\n\tuploadpack = ./evil.sh\n",
 		"remote.origin.receivepack": "[remote \"origin\"]\n\treceivepack = ./evil.sh\n",
